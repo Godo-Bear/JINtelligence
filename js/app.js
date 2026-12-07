@@ -103,7 +103,21 @@ function myMathsYear() {
   if (typeof levelManaged !== "function" || !levelManaged()) return null;
   return MATHS_YEAR_FOR_LEVEL[me.yearLevel || "y7"] || null; // null = everything
 }
-const topicAllowed = (t) => { const y = myMathsYear(); return !y || t.subject !== "maths" || t.yearId === y; };
+// Other subjects: each topic is first available from a year level (Year 7 unless listed here), and a student gets the topics
+// from their own level and below, never the ones above it. Levels below Year 7 count as Year 7. To change which year a topic
+// starts at, edit this list. Admins, university and adult learners see everything.
+const LEVEL_ORDER = ["p2", "y34", "y56", "y7", "y8", "y9", "y10", "y11", "y12"];
+const TOPIC_FROM_LEVEL = { "geo-population": "y8", "geo-hazards": "y8", "hist-australia": "y8", "hist-gold-federation": "y9", "hist-world-wars": "y9" };
+const levelRank = (k) => Math.max(LEVEL_ORDER.indexOf(k), 3);
+function myLevelRank() { // null = no limit
+  if (typeof levelManaged !== "function" || !levelManaged() || !LEVEL_ORDER.includes(me.yearLevel || "y7")) return null;
+  return levelRank(me.yearLevel || "y7");
+}
+const topicAllowed = (t) => {
+  if (t.subject === "maths") { const y = myMathsYear(); return !y || t.yearId === y; }
+  const r = myLevelRank();
+  return r === null || levelRank(TOPIC_FROM_LEVEL[t.id] || "y7") <= r;
+};
 const visibleQuizTopics = () => QUIZ_TOPICS.filter(topicAllowed);
 
 function pointsFor(q, topic) {
@@ -1353,13 +1367,14 @@ function pagePractice(view, topicId) {
       <div class="section-label">Maths · ${esc(y.label)}</div>
       <div class="grid topics">${y.topics.map(topicCard).join("")}</div>`).join("")}
     <div class="section-label">English</div>
-    <div class="grid topics">${ENGLISH_TOPICS.map(topicCard).join("")}</div>
+    <div class="grid topics">${ENGLISH_TOPICS.filter(topicAllowed).map(topicCard).join("")}</div>
     <div class="section-label">Science</div>
-    <div class="grid topics">${SCIENCE_TOPICS.map(topicCard).join("")}</div>
+    <div class="grid topics">${SCIENCE_TOPICS.filter(topicAllowed).map(topicCard).join("")}</div>
     <div class="section-label">History</div>
-    <div class="grid topics">${HISTORY_TOPICS.map(topicCard).join("")}</div>
+    <div class="grid topics">${HISTORY_TOPICS.filter(topicAllowed).map(topicCard).join("")}</div>
     <div class="section-label">Geography</div>
-    <div class="grid topics">${GEOGRAPHY_TOPICS.map(topicCard).join("")}</div>
+    <div class="grid topics">${GEOGRAPHY_TOPICS.filter(topicAllowed).map(topicCard).join("")}</div>
+    ${levelManaged() && !me.isAdmin ? `<p class="muted small" style="margin-top:18px;">You're on <strong>${esc(LEARN_LEVELS[learnLevel()]?.label || "your year level")}</strong>, so these are the topics for your level. Other year levels are separate — ask the site owner about adding one.</p>` : ""}
   `;
 }
 
@@ -2788,7 +2803,7 @@ function pageTest(view, arg, focusId) {
 function pickBuilder(view, host) {
   const checklist = (topics) => topics.map((t) =>
     `<label class="chip-check"><input type="checkbox" value="${t.id}"> ${t.icon} ${esc(t.name)}</label>`).join("");
-  const englishQuiz = ENGLISH_TOPICS.filter((t) => !t.special);
+  const englishQuiz = ENGLISH_TOPICS.filter((t) => !t.special && topicAllowed(t));
   host.innerHTML = `
     <div class="card stack" id="builder">
       <div id="t-bank">
@@ -2802,15 +2817,15 @@ function pickBuilder(view, host) {
       </div>
       <div>
         <div class="row between"><label class="field">Science topics</label><button class="btn ghost sm" data-all="science">Select all</button></div>
-        <div class="checklist" data-group="science">${checklist(SCIENCE_TOPICS)}</div>
+        <div class="checklist" data-group="science">${checklist(SCIENCE_TOPICS.filter(topicAllowed))}</div>
       </div>
       <div>
         <div class="row between"><label class="field">History topics</label><button class="btn ghost sm" data-all="history">Select all</button></div>
-        <div class="checklist" data-group="history">${checklist(HISTORY_TOPICS)}</div>
+        <div class="checklist" data-group="history">${checklist(HISTORY_TOPICS.filter(topicAllowed))}</div>
       </div>
       <div>
         <div class="row between"><label class="field">Geography topics</label><button class="btn ghost sm" data-all="geography">Select all</button></div>
-        <div class="checklist" data-group="geography">${checklist(GEOGRAPHY_TOPICS)}</div>
+        <div class="checklist" data-group="geography">${checklist(GEOGRAPHY_TOPICS.filter(topicAllowed))}</div>
       </div>
       <div>
         <label class="field">Difficulty</label>

@@ -89,14 +89,17 @@ function openShareTest(items, { minutes = 0, title = "" } = {}) {
     const questions = items.slice(0, 60).map(packQuestion);
     let error;
     try {
-      ({ error } = await sb.from("public_tests").insert({
+      const row = {
         user_id: authUser.id,
         author: $("#sh-name", modal).checked ? me.name : "",
         title: name,
         description: $("#sh-desc", modal).value.trim().slice(0, 300),
         subject: $("#sh-subject", modal).value,
         questions, question_count: questions.length, minutes: Math.max(0, Math.min(180, minutes | 0)),
-      }));
+        level: typeof learnLevel === "function" ? learnLevel() : null, // so students on lower year levels don't get tests made above their level
+      };
+      ({ error } = await sb.from("public_tests").insert(row));
+      if (error && /level/i.test(error.message || "")) { delete row.level; ({ error } = await sb.from("public_tests").insert(row)); } // supabase/public-tests-level.sql not run yet
     } catch (e) { error = e; }
     if (error) {
       console.error("Apex: couldn't share test —", error);
@@ -233,6 +236,9 @@ function publicTestsMode(view, host, focusId) {
     let data, error;
     try {
       ({ data, error } = await sb.from("public_tests")
+        .select("id, user_id, author, title, description, subject, question_count, minutes, plays, created_at, level")
+        .order("created_at", { ascending: false }).limit(300));
+      if (error && /level/i.test(error.message || "")) ({ data, error } = await sb.from("public_tests")
         .select("id, user_id, author, title, description, subject, question_count, minutes, plays, created_at")
         .order("created_at", { ascending: false }).limit(300));
     } catch (e) { error = e; }
@@ -242,7 +248,9 @@ function publicTestsMode(view, host, focusId) {
       list.innerHTML = `<div class="card"><p class="muted" style="margin:0;">Public tests aren't switched on yet.${me.isAdmin ? " (Admin: run <code>supabase/public-tests.sql</code> in Supabase.)" : ""}</p></div>`;
       return;
     }
-    rows = data || [];
+    // Students only see shared tests made at their own year level or below (tests with no level recorded are shown).
+    const rank = typeof myLevelRank === "function" ? myLevelRank() : null;
+    rows = (data || []).filter((t) => rank === null || !t.level || !LEVEL_ORDER.includes(t.level) || levelRank(t.level) <= rank || t.user_id === authUser.id);
     draw();
     if (focusId) list.querySelector(".pub-card.focus")?.scrollIntoView({ block: "center" });
   })();
