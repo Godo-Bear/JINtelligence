@@ -4583,7 +4583,16 @@ function pageAdmin(view) {
 
     btn.disabled = true;
     const { error } = await sb.from("profiles").update(update).eq("id", a.id);
-    if (error) { btn.disabled = false; return alert(`Couldn't update ${name}: ${error.message}`); }
+    if (error) { btn.disabled = false; return alert(`Couldn't update ${name}: ${error.message}${"year_level" in update ? "\n\nIf it mentions a check constraint, run this in the Supabase SQL editor and try again:\n\nalter table public.profiles drop constraint if exists profiles_year_level_check;" : ""}`); }
+    // Year levels: read the row back, so if the database refused or shortened the value you hear about it instead of it silently not working.
+    if ("year_level" in update) {
+      const { data: back, error: backErr } = await sb.from("profiles").select("year_level").eq("id", a.id).single();
+      if (!backErr && back && (back.year_level || null) !== (update.year_level || null)) {
+        btn.disabled = false;
+        return alert(`The year level didn't save properly for ${name}. You chose "${update.year_level || "none"}" but the database kept "${back.year_level || "none"}". If this keeps happening, run this in the Supabase SQL editor and try again:\n\nalter table public.profiles drop constraint if exists profiles_year_level_check;`);
+      }
+      toast(`${name}: ${update.year_level ? parseLevels(update.year_level).map((k) => LEARN_LEVELS[k].short || LEARN_LEVELS[k].label).join(" + ") : "year level cleared"}`);
+    }
     Object.assign(a, update);
     if (a.id === authUser.id) {
       if ("points" in update) me.points = update.points;
