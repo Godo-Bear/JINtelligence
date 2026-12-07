@@ -98,23 +98,30 @@ const QUIZ_TOPICS = ALL_TOPICS.filter((t) => !t.special);
 const findTopic = (id) => ALL_TOPICS.find((t) => t.id === id);
 // A student only gets the maths for the year level they chose at sign-up (the AI tutor and AI tests follow it too).
 // Levels with no maths topics of their own get the nearest set. Admins, and levels like university or adult, see everything.
-const MATHS_YEAR_FOR_LEVEL = { p2: "7", y34: "7", y56: "7", y7: "7", y8: "8", y9: "9", y10: "10", y11: "vce", y12: "vce" };
-function myMathsYear() {
+const MATHS_YEAR_FOR_LEVEL = { p2: "7", y34: "7", y56: "7", y7: "7", y8: "8", y9: "9", y10: "10", y10a: "10a", y11: "vce", y12: "vce" };
+// An account can have more than one year level (an admin chooses them in Admin → Manage → Year level). They are stored together
+// in profiles.year_level, e.g. "y10,y10a". Which maths years does this student get? null = everything.
+const parseLevels = (s) => [...new Set(String(s || "").split(",").map((x) => x.trim()).filter((k) => LEARN_LEVELS[k] && k !== "auto"))];
+const myLevels = () => (me?.yearLevels?.length ? me.yearLevels : [me?.yearLevel || "y7"]);
+function myMathsYears() {
   if (typeof levelManaged !== "function" || !levelManaged()) return null;
-  return MATHS_YEAR_FOR_LEVEL[me.yearLevel || "y7"] || null; // null = everything
+  const years = myLevels().map((k) => MATHS_YEAR_FOR_LEVEL[k]);
+  return years.some((y) => !y) ? null : years;
 }
 // Other subjects: each topic is first available from a year level (Year 7 unless listed here), and a student gets the topics
 // from their own level and below, never the ones above it. Levels below Year 7 count as Year 7. To change which year a topic
 // starts at, edit this list. Admins, university and adult learners see everything.
-const LEVEL_ORDER = ["p2", "y34", "y56", "y7", "y8", "y9", "y10", "y11", "y12"];
+const LEVEL_ORDER = ["p2", "y34", "y56", "y7", "y8", "y9", "y10", "y10a", "y11", "y12"];
 const TOPIC_FROM_LEVEL = { "geo-population": "y8", "geo-hazards": "y8", "hist-australia": "y8", "hist-gold-federation": "y9", "hist-world-wars": "y9" };
 const levelRank = (k) => Math.max(LEVEL_ORDER.indexOf(k), 3);
-function myLevelRank() { // null = no limit
-  if (typeof levelManaged !== "function" || !levelManaged() || !LEVEL_ORDER.includes(me.yearLevel || "y7")) return null;
-  return levelRank(me.yearLevel || "y7");
+function myLevelRank() { // null = no limit; with several year levels, the highest counts
+  if (typeof levelManaged !== "function" || !levelManaged()) return null;
+  const lv = myLevels();
+  if (lv.some((k) => !LEVEL_ORDER.includes(k))) return null;
+  return Math.max(...lv.map(levelRank));
 }
 const topicAllowed = (t) => {
-  if (t.subject === "maths") { const y = myMathsYear(); return !y || t.yearId === y; }
+  if (t.subject === "maths") { const ys = myMathsYears(); return !ys || ys.includes(t.yearId); }
   const r = myLevelRank();
   return r === null || levelRank(TOPIC_FROM_LEVEL[t.id] || "y7") <= r;
 };
@@ -819,6 +826,13 @@ async function insertProfile(base, extras) {
 }
 let claimNewSession = false; // set when the person has just typed their password (a fresh login on this device)
 
+// With more than one year level, the student works at one at a time (the AI follows it); they can switch between their own.
+const activeLevelKey = (id) => `apex-active-level-${id}`;
+function pickActiveLevel(id, levels) {
+  if (!levels.length) return null;
+  const saved = store(activeLevelKey(id));
+  return levels.includes(saved) ? saved : levels[0];
+}
 async function handleAuthenticatedUser(user, retried = false) {
   authUser = { id: user.id, email: user.email };
   const fresh = claimNewSession; claimNewSession = false;
@@ -863,7 +877,8 @@ async function handleAuthenticatedUser(user, retried = false) {
     planName: profile.plan_name || "",
     accountType: ROLES[profile.account_type] ? profile.account_type : "student",
     multiDevice: !!profile.is_admin || !!profile.allow_multi_device,
-    yearLevel: LEARN_LEVELS[profile.year_level] ? profile.year_level : null,
+    yearLevels: parseLevels(profile.year_level),
+    yearLevel: pickActiveLevel(user.id, parseLevels(profile.year_level)),
     levelsManaged: !profile.is_admin && profile.year_level !== undefined,
     paidUntil: profile.paid_until || null,
     trialEndsAt: trialLive ? trialEnd : null,
@@ -1363,7 +1378,7 @@ function pagePractice(view, topicId) {
   }
   view.innerHTML = `
     <div class="page-head"><h1>Practice</h1><p>Choose a topic. Each set has ${practiceSetSize()} questions.</p></div>
-    ${YEAR_LEVELS.filter((y) => !myMathsYear() || y.id === myMathsYear()).map((y) => `
+    ${YEAR_LEVELS.filter((y) => !myMathsYears() || myMathsYears().includes(y.id)).map((y) => `
       <div class="section-label">Maths · ${esc(y.label)}</div>
       <div class="grid topics">${y.topics.map(topicCard).join("")}</div>`).join("")}
     <div class="section-label">English</div>
@@ -1757,6 +1772,7 @@ const LEARN_LEVELS = {
   y8: { label: "Year 8", who: "in Year 8 (about 13–14 years old)", how: "follow the Victorian Curriculum for Year 8" },
   y9: { label: "Year 9", who: "in Year 9 (about 14–15 years old)", how: "follow the Victorian Curriculum for Year 9" },
   y10: { label: "Year 10", who: "in Year 10 (about 15–16 years old)", how: "follow the Victorian Curriculum for Year 10, and prepare them for VCE where it fits" },
+  y10a: { label: "Year 10A (extension)", short: "Year 10A", who: "in Year 10A (about 15–16 years old), working on the Year 10A extension content", how: "follow the Victorian Curriculum Year 10A extension content (the Year 10 & 10A course), and prepare them for VCE", adminOnly: true },
   y11: { label: "Year 11 (VCE)", who: "in Year 11, studying VCE (about 16–17 years old)", how: "follow the VCE study designs (Units 1–2): exam-style detail, correct subject terms and well-structured answers" },
   y12: { label: "Year 12 (VCE)", who: "in Year 12, studying VCE (about 17–18 years old)", how: "follow the VCE study designs (Units 3–4): exam-style detail, correct subject terms, and what examiners look for" },
   uni: { label: "University / TAFE", who: "at university or TAFE", how: "assume solid background knowledge, use proper terminology and go into real depth" },
@@ -1766,7 +1782,7 @@ const learnLevelKey = () => `apex-learn-level-${authUser.id}`;
 // Year levels are set by an admin (Admin -> Manage -> "Year level…"); students can't change their own.
 // (Admins, and any database that doesn't have the year_level column yet, still choose for themselves.)
 // The year-level choices on the sign-up form (students choose once and can't change it).
-$("#auth-level").innerHTML = `<option value="">Choose your year level…</option>` + Object.entries(LEARN_LEVELS).filter(([k]) => k !== "auto").map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("#auth-level").innerHTML = `<option value="">Choose your year level…</option>` + Object.entries(LEARN_LEVELS).filter(([k, v]) => k !== "auto" && !v.adminOnly).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
 const levelManaged = () => !!(typeof me !== "undefined" && me && me.levelsManaged);
 const learnLevel = () => {
   if (levelManaged()) return LEARN_LEVELS[me.yearLevel] ? me.yearLevel : "y7";
@@ -1805,6 +1821,15 @@ const FOLLOW_ORDERS = "DO WHAT THE STUDENT ASKS, FIRST TIME. Read their whole me
 const ANY_SUBJECT = "They can ask about ANY subject or learning topic, at any level: maths (from counting to calculus), English and literature, every science, history, geography, economics, business, legal studies, psychology, health and PE, languages, the arts, music, drama, digital technologies and coding, VCE subjects, uni and TAFE topics, study skills, general knowledge and how things work.";
 function levelPickerHTML(note = "") {
   const cur = learnLevel();
+  if (levelManaged() && myLevels().length > 1) {
+    return `<label class="lvl-pick">
+    <span class="fb-style-label">🎓 Working at</span>
+    <select data-active-level aria-label="Which of your year levels to work at">
+      ${myLevels().map((k) => `<option value="${k}"${k === cur ? " selected" : ""}>${esc(LEARN_LEVELS[k].label)}</option>`).join("")}
+    </select>
+    <span class="muted small">Your levels were set by the site owner. The AI follows the one you pick.</span>
+  </label>`;
+  }
   if (levelManaged()) {
     const l = LEARN_LEVELS[cur];
     return `<div class="lvl-pick">
@@ -1822,6 +1847,13 @@ function levelPickerHTML(note = "") {
   </label>`;
 }
 document.addEventListener("change", (e) => {
+  const act = e.target.closest("[data-active-level]");
+  if (act && authUser && levelManaged() && myLevels().includes(act.value)) {
+    me.yearLevel = act.value; store(activeLevelKey(authUser.id), act.value);
+    $$("[data-active-level]").forEach((s) => { s.value = act.value; });
+    toast(`Now working at ${LEARN_LEVELS[act.value].short || LEARN_LEVELS[act.value].label}`);
+    return;
+  }
   const sel = e.target.closest("[data-learn-level]");
   if (!sel || !authUser || levelManaged() || !LEARN_LEVELS[sel.value]) return;
   store(learnLevelKey(), sel.value);
@@ -4289,7 +4321,7 @@ function pageAdmin(view) {
               <div class="manage-group"><div class="manage-title">Account</div><div class="manage-btns">
                 ${btn("fix-login", "🔑 Fix login")}
                 ${btn("set-type", `Type: ${ROLES[a.account_type] ? ROLES[a.account_type].split(" ")[0] : "Student"}`)}
-                ${btn("set-level", `Year level${a.year_level && LEARN_LEVELS[a.year_level] ? `: ${LEARN_LEVELS[a.year_level].short || LEARN_LEVELS[a.year_level].label}` : "…"}`)}
+                ${btn("set-level", `Year level${parseLevels(a.year_level).length ? `: ${parseLevels(a.year_level).map((k) => LEARN_LEVELS[k].short || LEARN_LEVELS[k].label).join(" + ")}` : "…"}`)}
                 ${btn("toggle-teacher", a.is_teacher ? "Remove teacher" : a.account_type === "teacher" ? "✅ Verify teacher" : "Make teacher")}
                 ${btn("toggle-admin", a.is_admin ? "Remove admin" : "Make admin")}
               </div></div>
@@ -4428,22 +4460,27 @@ function pageAdmin(view) {
 
   const monthsFrom = (d, n, unit = "months") => addTime(d, n, unit);
   // A small dialog to pick a year level for one student. Resolves to a level key, null ("not set") or undefined (cancelled).
+  // Tick one or more year levels. Several can be given to one person (e.g. Year 10 and Year 10A); they then get the content for all of them.
   const askLevel = (who, current) => new Promise((resolve) => {
+    const have = parseLevels(current);
     const box = document.createElement("div");
     box.className = "modal";
-    box.innerHTML = `<div class="card stack" role="dialog" aria-label="Set year level">
-      <h3 style="margin:0;">🎓 Year level for ${esc(who)}</h3>
-      <p class="muted small" style="margin:0;">The AI tutor, AI-made tests and feedback are pitched at this level. The student can't change it.</p>
-      <select id="lvl-choice">
-        <option value="">Not set (the AI works it out)</option>
-        ${Object.entries(LEARN_LEVELS).filter(([k]) => k !== "auto").map(([k, v]) => `<option value="${k}"${k === current ? " selected" : ""}>${esc(v.label)}</option>`).join("")}
-      </select>
+    box.innerHTML = `<div class="card stack" role="dialog" aria-label="Set year levels">
+      <h3 style="margin:0;">🎓 Year levels for ${esc(who)}</h3>
+      <p class="muted small" style="margin:0;">Tick every year level this person has. They get the topics for all of them, and the AI tutor and AI tests follow the one they are working at (they can switch between their own). They can't change this themselves. Tick none to leave it unset (the AI works it out).</p>
+      <div class="checklist" id="lvl-choice">
+        ${Object.entries(LEARN_LEVELS).filter(([k]) => k !== "auto").map(([k, v]) => `<label class="chip-check"><input type="checkbox" value="${k}"${have.includes(k) ? " checked" : ""}> ${esc(v.label)}</label>`).join("")}
+      </div>
       <div class="row" style="justify-content:flex-end;"><button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn" type="button" data-save>Save</button></div>
     </div>`;
     document.body.appendChild(box);
     const done = (v) => { box.remove(); resolve(v); };
     box.addEventListener("click", (e) => { if (e.target === box || e.target.closest("[data-cancel]")) done(undefined); });
-    $("[data-save]", box).addEventListener("click", () => done($("#lvl-choice", box).value || null));
+    $("[data-save]", box).addEventListener("click", () => {
+      const ticked = $$("#lvl-choice input:checked", box).map((i) => i.value);
+      const ordered = Object.keys(LEARN_LEVELS).filter((k) => ticked.includes(k)); // keep the usual order; the first is where they start
+      done(ordered.length ? ordered.join(",") : null);
+    });
   });
   const askNumber = (label, preset) => {
     const val = prompt(label, preset === undefined ? "" : String(preset));
