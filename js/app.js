@@ -386,12 +386,12 @@ const storedPlan = (email) => { const v = store(planKey(email)); return v && typ
 const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x.toISOString(); };
 
 // ---------------- AI daily usage limits (tutor chat + AI-made tests; admins are exempt) ----------------
-const AI_LIMITS = { tutor: 40, aitest: 6 };
+const AI_LIMITS = { tutor: 100, aitest: 15 };
 // The base daily limit, boosted by whatever extra % an admin has granted this account (Admin → Manage →
 // "AI bonus"). 50% bonus on 40 tutor messages = 60; rounds down so a bonus never grants a fraction of a use.
 // Free-trial accounts get a small allowance so the AI (which costs money) can't be used up by throwaway accounts.
-const AI_LIMITS_TRIAL = { tutor: 10, aitest: 1 };
-const aiLimitFor = (kind) => Math.max(0, Math.floor((me.trialEndsAt ? AI_LIMITS_TRIAL : AI_LIMITS)[kind] * (1 + (me.aiBonusPct || 0) / 100)));
+const AI_LIMITS_TRIAL = { tutor: 15, aitest: 2 };
+const aiLimitFor = (kind) => Math.max(0, Math.floor((me.trialEndsAt ? AI_LIMITS_TRIAL : AI_LIMITS)[kind] * (1 + ((me.aiBonusPct || 0) + (me.aiBoostPct || 0)) / 100)));
 const aiUsageDay = () => new Date().toISOString().slice(0, 10);
 // Reads today's usage row for the current user. Treated as 0/0 if there's no row yet, or on any error
 // (fails open — a network hiccup shouldn't lock a student out of the AI).
@@ -403,12 +403,40 @@ async function aiUsageToday() {
 }
 // Call before an AI tutor message or AI-made test. Returns false (and shows a toast) if today's limit is
 // used up; admins always pass.
+// ---- AI Boost: a paid add-on (cash in hand) that raises someone's daily AI use for a set time.
+// The offer is set by an admin (supabase/ai-boost.sql); a boost is switched on for a person by an admin and ends by itself.
+let AI_BOOST_OFFER = { price: 3, pct: 100, months: 1 };
+async function loadAiBoost() {
+  try {
+    const { data } = await sb.from("ai_site_settings").select("boost_price, boost_pct, boost_months").eq("id", 1).maybeSingle();
+    if (data && data.boost_pct !== undefined) AI_BOOST_OFFER = { price: Number(data.boost_price) || 0, pct: Number(data.boost_pct) || 0, months: Number(data.boost_months) || 1 };
+  } catch (e) { /* the default offer */ }
+  me.aiBoostPct = 0; me.aiBoostUntil = null;
+  try {
+    const { data } = await sb.from("ai_boosts").select("pct, until").eq("user_id", authUser.id).gt("until", new Date().toISOString());
+    const live = (data || []).filter((r) => new Date(r.until) > new Date());
+    if (live.length) { me.aiBoostPct = Math.max(...live.map((r) => r.pct || 0)); me.aiBoostUntil = live.map((r) => r.until).sort().pop(); }
+  } catch (e) { /* not set up yet */ }
+}
+const boostOfferText = () => `AI Boost: ${AI_BOOST_OFFER.pct}% more AI every day for ${AI_BOOST_OFFER.months} month${AI_BOOST_OFFER.months === 1 ? "" : "s"}, ${money(AI_BOOST_OFFER.price)} cash in hand`;
+function aiBoostBlockHTML() {
+  if (me.aiBoostPct) return `<p class="small" style="margin:0; color:var(--accent);">⚡ AI Boost is on: +${me.aiBoostPct}% every day until ${esc(fmtDate(me.aiBoostUntil))}.</p>`;
+  if (!AI_BOOST_OFFER.pct) return "";
+  return `<div class="banner info" style="margin:0;">⚡ <strong>Need more AI?</strong> ${esc(boostOfferText())}, paid to the site owner. <button type="button" class="btn sm" id="ai-boost-ask" style="margin-top:8px;">Ask for an AI Boost</button></div>`;
+}
+async function requestAiBoost(btn) {
+  btn.disabled = true;
+  const { error } = await sb.from("feedback").insert({ user_id: authUser.id, username: me.name, avatar: "⚡", category: "other", message: `AI BOOST REQUEST: ${me.name} (${authUser.email}) would like an AI Boost (${boostOfferText()}).`, completed: false });
+  if (error) { btn.disabled = false; console.error(error); return toast("Couldn't send the request — try again."); }
+  toast("Request sent! Pay the site owner and they'll switch it on.");
+  btn.textContent = "Requested ✓";
+}
 async function checkAiLimit(kind) {
   if (me.isAdmin) return true;
   const used = (await aiUsageToday())[kind];
   const limit = aiLimitFor(kind);
   if (used < limit) return true;
-  toast(`You've used all ${limit} of your ${kind === "tutor" ? "AI tutor messages" : "AI-made tests"} for today${me.trialEndsAt ? " (free trials have a small AI allowance — pick a plan for more)" : " — try again tomorrow"}!`);
+  toast(`You've used all ${limit} of your ${kind === "tutor" ? "AI tutor messages" : "AI-made tests"} for today${me.trialEndsAt ? " (free trials have a small AI allowance — pick a plan for more)" : " — try again tomorrow"}!${!me.trialEndsAt && AI_BOOST_OFFER.pct ? " Want more? See Settings → AI usage for an AI Boost." : ""}`);
   return false;
 }
 // Call once an AI tutor message or AI-made test has actually succeeded, to count it against today's limit.
@@ -887,6 +915,7 @@ async function handleAuthenticatedUser(user, retried = false) {
     trialEndsAt: trialLive ? trialEnd : null,
     showPoints: profile.show_points !== false,
   };
+  await loadAiBoost();
   if (me.accountType === "student" && typeof ensureParentCode === "function") ensureParentCode(); // every student has a parent code ready
   try { await fetchGameData(user.id); cloudGame = true; } catch (e) { cloudGame = false; } // needs supabase/game-data.sql
   await loadCustomQuestions();
@@ -4129,7 +4158,9 @@ function pageSettings(view) {
         <div class="row between"><span>AI tutor messages</span><strong>${usage.tutor} / ${aiLimitFor("tutor")}</strong></div>
         <div class="row between"><span>AI-made tests</span><strong>${usage.aitest} / ${aiLimitFor("aitest")}</strong></div>
         ${me.aiBonusPct ? `<p class="small" style="margin:0; color:var(--accent);">${me.aiBonusPct > 0 ? `🎁 You have a +${me.aiBonusPct}% bonus` : `Your allowance is ${me.aiBonusPct}%`} set by the site owner.</p>` : ""}
+        ${aiBoostBlockHTML()}
         <p class="muted small" style="margin:0;">Resets at midnight. The question bank (Practice and Test → Pick topics) doesn't count towards this.</p>`;
+      $("#ai-boost-ask", box)?.addEventListener("click", (e) => requestAiBoost(e.currentTarget));
     });
   }
 
@@ -4331,6 +4362,7 @@ function pageAdmin(view) {
               </div></div>
               <div class="manage-group"><div class="manage-title">Access &amp; AI</div><div class="manage-btns">
                 ${btn("toggle-multi", a.allow_multi_device ? "Multi-device: ON" : "Allow multiple devices")}
+                ${btn("ai-boost", "⚡ AI Boost…")}
                 ${btn("set-ai-bonus", `AI usage${a.ai_bonus_pct ? ` (${a.ai_bonus_pct > 0 ? "+" : ""}${a.ai_bonus_pct}%)` : "…"}`)}
               </div></div>
               <div class="manage-group danger"><div class="manage-title">Danger zone</div><div class="manage-btns">
@@ -4602,6 +4634,16 @@ function pageAdmin(view) {
       case "toggle-teacher":
         if (confirm(`${a.is_teacher ? "Remove teacher from" : a.account_type === "teacher" ? "Verify as a teacher:" : "Make teacher:"} ${name}?`)) update = { is_teacher: !a.is_teacher };
         break;
+      case "ai-boost": {
+        const months = askNumber(`Switch on an AI Boost for ${name}: how many months? (+${AI_BOOST_OFFER.pct}% AI every day. The usual offer is ${AI_BOOST_OFFER.months} month${AI_BOOST_OFFER.months === 1 ? "" : "s"} for ${money(AI_BOOST_OFFER.price)}.)`, AI_BOOST_OFFER.months);
+        if (months === null) break;
+        if (months < 1 || months > 24) { alert("Enter 1 to 24 months."); break; }
+        const until = addMonths(new Date(), months);
+        const { error: be } = await sb.from("ai_boosts").insert({ user_id: a.id, pct: AI_BOOST_OFFER.pct || 100, until });
+        if (be) { alert(`Couldn't switch it on: ${be.message}\n\nRun supabase/ai-boost.sql in the Supabase SQL editor first.`); break; }
+        toast(`⚡ AI Boost on for ${name} until ${fmtDate(until)}`);
+        break;
+      }
       case "set-ai-bonus": {
         const n = askNumber(`How much AI can ${name} use each day, compared with normal? Type a % change: 0 = normal, 100 = double, 50 = one and a half times, -50 = half, -100 = none. (Normal is ${AI_LIMITS.tutor} tutor messages and ${AI_LIMITS.aitest} AI tests a day; free trials get ${AI_LIMITS_TRIAL.tutor} and ${AI_LIMITS_TRIAL.aitest}.)`);
         if (n !== null) update = { ai_bonus_pct: Math.max(-100, Math.min(1000, n)) };
@@ -4810,7 +4852,18 @@ function pageAdmin(view) {
       <div class="row between"><span>AI calls used today</span><strong>${row.used} / ${row.cap}</strong></div>
       <div class="bar"><span style="width:${Math.min(100, row.cap ? Math.round((row.used / row.cap) * 100) : 100)}%"></span></div>
       <p class="muted small" style="margin:0;">When the site reaches the cap, everyone sees "the AI's limit for today has been reached" (admins are exempt). It starts again at midnight Pacific time, which is when Google's free allowance resets. Saved answers don't use any.</p>
-      <div class="row"><button class="btn secondary sm" id="ai-cap-set">Change the daily cap…</button></div>`;
+      <div class="row" style="gap:8px; flex-wrap:wrap;"><button class="btn secondary sm" id="ai-cap-set">Change the daily cap…</button><button class="btn secondary sm" id="ai-boost-offer">⚡ AI Boost offer…</button></div>
+      <p class="muted small" style="margin:0;">AI Boost offer now: ${esc(boostOfferText())}. Students see it in Settings and can ask for it; you switch it on in Manage → AI Boost.</p>`;
+    $("#ai-boost-offer", box).addEventListener("click", async () => {
+      const price = prompt("AI Boost price in dollars (0 to hide the offer):", String(AI_BOOST_OFFER.price)); if (price === null) return;
+      const pct = askNumber("How much extra AI per day does it give, in % (100 = double)?", AI_BOOST_OFFER.pct); if (pct === null) return;
+      const months = askNumber("How many months does one boost last?", AI_BOOST_OFFER.months); if (months === null) return;
+      if (!(parseFloat(price) >= 0) || pct < 0 || pct > 1000 || months < 1 || months > 24) return alert("Check the numbers: price 0 or more, extra 0 to 1000%, months 1 to 24.");
+      const { error: e3 } = await sb.from("ai_site_settings").update({ boost_price: parseFloat(price), boost_pct: pct, boost_months: months }).eq("id", 1);
+      if (e3) return alert(`Couldn't save the offer: ${e3.message}\n\nRun supabase/ai-boost.sql first.`);
+      AI_BOOST_OFFER = { price: parseFloat(price), pct, months };
+      toast("AI Boost offer saved."); loadAiSite();
+    });
     $("#ai-cap-set", box).addEventListener("click", async () => {
       const n = askNumber(`How many AI calls should the whole site get per day? (now ${row.cap}). Pick a number a bit under Google's free allowance.`, row.cap);
       if (n === null) return;
