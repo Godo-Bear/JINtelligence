@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     const askGroq = async (): Promise<string | null> => {
       if (!groqOk) return null;
       const system = SYSTEM_PROMPT + (allowDiagram && !asJson ? DIAGRAM_INSTRUCTIONS : '');
-      const queueG = [Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+      const queueG = [Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'];
       const tried = new Set<string>();
       let listed = false;
       for (let i = 0; i < queueG.length && i < 6; i++) {
