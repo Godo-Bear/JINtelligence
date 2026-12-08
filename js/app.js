@@ -276,7 +276,10 @@ let PLANS_FROM_DB = false;
 const monthsLabel = (m) => `${m} month${m === 1 ? "" : "s"}`;
 // A plan can last a number of days, weeks or months.
 const PLAN_UNITS = { days: { one: "day", days: 1 }, weeks: { one: "week", days: 7 }, months: { one: "month", days: 30.44 } };
-const durLabel = (n, unit = "months") => `${n} ${(PLAN_UNITS[unit] || PLAN_UNITS.months).one}${n === 1 ? "" : "s"}`;
+const durLabel = (n, unit = "months") => {
+  if (unit === "months" && n >= 12 && n % 12 === 0) { const y = n / 12; return `${y} year${y === 1 ? "" : "s"}`; }
+  return `${n} ${(PLAN_UNITS[unit] || PLAN_UNITS.months).one}${n === 1 ? "" : "s"}`;
+};
 const planDays = (p) => p.amount * (PLAN_UNITS[p.unit] || PLAN_UNITS.months).days;
 // "months" kept on every plan is a rough whole-month size (at least 1); it's how the account remembers its plan.
 const roughMonths = (n, unit) => Math.max(1, Math.round((n * (PLAN_UNITS[unit] || PLAN_UNITS.months).days) / 30.44));
@@ -4344,12 +4347,34 @@ function pageAdmin(view) {
   $("#acct-search", view).addEventListener("input", drawAccounts);
 
   // ----- Plans & prices -----
-  const planStatus = (text, bad) => { const el = $("#plan-status", view); el.textContent = text; el.className = bad ? "small error" : "small muted"; };
-  const planSqlHint = "Couldn't save — the plans table isn't set up yet (or needs the days/weeks update). Run the plans SQL (supabase/plan-offers.sql) once, then try again.";
+  const planStatus = (text, bad) => { const el = $("#plan-status", view); el.textContent = text; el.className = bad ? "small error" : "small muted"; if (bad) toast(text); el.scrollIntoView?.({ block: "nearest" }); };
+  const planSqlHint = "Couldn't save — the plans table isn't set up yet. Run the plans SQL (supabase/plan-offers.sql) once, then try again.";
+  const planFail = (error) => planStatus(`Couldn't save: ${error?.message || "unknown problem"}. ${/relation|schema cache|does not exist/i.test(error?.message || "") ? "The plans table isn't set up yet: run supabase/plan-offers.sql once in Supabase." : /amount|unit/i.test(error?.message || "") ? "Run supabase/plan-units.sql once in Supabase to allow days and weeks." : /violates|check constraint/i.test(error?.message || "") ? "That length or price isn't allowed." : /permission|policy|row-level/i.test(error?.message || "") ? "Only admins can change plans." : ""}`, true);
+  // Writes a plan. If the days/weeks columns aren't in the database yet, plans in months (or years) still save.
+  async function writePlan(run, v) {
+    let { error } = await run(v);
+    if (error && /amount|unit/i.test(error.message || "")) {
+      if (v.unit !== "months") return { error: new Error('the "amount"/"unit" columns are missing, so days and weeks need supabase/plan-units.sql') };
+      const { amount, unit, ...legacy } = v;
+      ({ error } = await run(legacy));
+    }
+    return { error };
+  }
+  // While the plans table is empty the site shows two built-in plans. The first time one is edited or a new one is added,
+  // the built-in plans are saved into the table too, so they don't disappear.
+  async function seedBuiltInPlans() {
+    if (PLANS_FROM_DB) return { error: null };
+    for (const p of DEFAULT_PLANS) {
+      const row = { title: p.title, description: p.description, months: p.months, amount: p.amount, unit: p.unit, price: p.price, badge: p.badge, active: true, sort_order: p.sort };
+      const { error } = await writePlan((x) => sb.from("plan_offers").insert(x), row);
+      if (error) return { error };
+    }
+    return { error: null };
+  }
   const planFormHTML = (p = {}) => `
     <div class="plan-fields">
       <label>Title<input type="text" maxlength="40" data-pf="title" value="${esc(p.title || "")}" placeholder="e.g. Term pass"></label>
-      <label>Lasts<span class="row" style="gap:6px;flex-wrap:nowrap;"><input type="number" min="1" max="3650" step="1" data-pf="amount" value="${p.amount ?? ""}" placeholder="3" style="min-width:0;"><select data-pf="unit" aria-label="Days, weeks or months">${Object.keys(PLAN_UNITS).map((u) => `<option value="${u}"${(p.unit || "months") === u ? " selected" : ""}>${u}</option>`).join("")}</select></span></label>
+      <label>Lasts<span class="row" style="gap:6px;flex-wrap:nowrap;"><input type="number" min="1" max="3650" step="1" data-pf="amount" value="${p.unit === "months" && p.amount >= 12 && p.amount % 12 === 0 ? p.amount / 12 : p.amount ?? ""}" placeholder="3" style="min-width:0;"><select data-pf="unit" aria-label="Days, weeks or months">${Object.keys(PLAN_UNITS).map((u) => `<option value="${u}"${(p.unit || "months") === u && !(u === "months" && p.amount >= 12 && p.amount % 12 === 0) ? " selected" : ""}>${u}</option>`).join("")}<option value="years"${p.unit === "months" && p.amount >= 12 && p.amount % 12 === 0 ? " selected" : ""}>years</option></select></span></label>
       <label>Price ($)<input type="number" min="0" max="10000" step="0.5" data-pf="price" value="${p.price ?? ""}" placeholder="20"></label>
       <label class="wide">Description<input type="text" maxlength="140" data-pf="description" value="${esc(p.description || "")}" placeholder="e.g. One school term of practice"></label>
       <label>Badge<input type="text" maxlength="24" data-pf="badge" value="${esc(p.badge || "")}" placeholder="e.g. Best value"></label>
@@ -4358,7 +4383,8 @@ function pageAdmin(view) {
     </div>`;
   const readPlanForm = (box) => {
     const g = (k) => $(`[data-pf="${k}"]`, box);
-    const amount = parseInt(g("amount").value, 10), unit = g("unit").value;
+    let amount = parseInt(g("amount").value, 10), unit = g("unit").value;
+    if (unit === "years") { amount *= 12; unit = "months"; } // a plan for 1 year is saved as 12 months
     return { title: g("title").value.trim(), amount, unit, months: roughMonths(amount, unit), price: parseFloat(g("price").value),
       description: g("description").value.trim(), badge: g("badge").value.trim(), sort_order: parseInt(g("sort").value, 10) || 0, active: g("active").checked };
   };
@@ -4388,20 +4414,29 @@ function pageAdmin(view) {
   $("#plans-list", view).addEventListener("click", async (e) => {
     const save = e.target.closest("[data-plan-save]"), del = e.target.closest("[data-plan-del]");
     if (save) {
-      if (!PLANS_FROM_DB) return planStatus(planSqlHint, true);
       const v = readPlanForm(save.closest("[data-plan-box]")), bad = checkPlan(v);
       if (bad) return planStatus(bad, true);
-      const { error } = await sb.from("plan_offers").update(v).eq("id", save.dataset.planSave);
-      if (error) return planStatus(planSqlHint, true);
+      planStatus("Saving…");
+      if (!PLANS_FROM_DB) { // editing a built-in plan: put the built-in plans in the table, with this one as edited
+        const edited = DEFAULT_PLANS.findIndex((p) => p.id === save.dataset.planSave);
+        for (const [i, p] of DEFAULT_PLANS.entries()) {
+          const row = i === edited ? v : { title: p.title, description: p.description, months: p.months, amount: p.amount, unit: p.unit, price: p.price, badge: p.badge, active: true, sort_order: p.sort };
+          const { error } = await writePlan((x) => sb.from("plan_offers").insert(x), row);
+          if (error) return planFail(error);
+        }
+        return afterPlanChange(`Saved "${v.title}". It's live now.`);
+      }
+      const { error } = await writePlan((x) => sb.from("plan_offers").update(x).eq("id", save.dataset.planSave), v);
+      if (error) return planFail(error);
       return afterPlanChange(`Saved "${v.title}". It's live now.`);
     }
     if (del) {
-      if (!PLANS_FROM_DB) return planStatus(planSqlHint, true);
+      if (!PLANS_FROM_DB) return planStatus("These are the built-in plans. Add or edit a plan first and they become editable and deletable.", true);
       const p = ALL_PLANS.find((x) => x.id === del.dataset.planDel);
       if (ALL_PLANS.length <= 1) return planStatus("You need at least one plan.", true);
       if (!confirm(`Delete the plan "${p?.title}"? People already on it keep their time, and are treated as the nearest plan.`)) return;
       const { error } = await sb.from("plan_offers").delete().eq("id", del.dataset.planDel);
-      if (error) return planStatus(planSqlHint, true);
+      if (error) return planFail(error);
       afterPlanChange(`Deleted "${p?.title}".`);
     }
   });
@@ -4409,8 +4444,12 @@ function pageAdmin(view) {
     const v = readPlanForm($("#plan-new", view)), bad = checkPlan(v);
     if (bad) return planStatus(bad, true);
     if (ALL_PLANS.length >= 8 && PLANS_FROM_DB) return planStatus("You can have up to 8 plans.", true);
-    const { error } = await sb.from("plan_offers").insert(v);
-    if (error) return planStatus(planSqlHint, true);
+    planStatus("Saving…");
+    const seeded = await seedBuiltInPlans();
+    if (seeded.error) return planFail(seeded.error);
+    const { error } = await writePlan((x) => sb.from("plan_offers").insert(x), v);
+    if (error) return planFail(error);
+    $$("[data-pf]", $("#plan-new", view)).forEach((el) => { if (el.type !== "checkbox" && el.tagName !== "SELECT") el.value = ""; });
     afterPlanChange(`Added "${v.title}". It's live now.`);
   });
 
