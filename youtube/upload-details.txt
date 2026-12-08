@@ -4,7 +4,7 @@ Files in this folder:
   JINtelligence-for-students.mp4  (about 1 min 49 s)   thumbnail: JINtelligence-for-students-thumbnail.png
   JINtelligence-for-parents.mp4   (about 1 min 6 s)    thumbnail: JINtelligence-for-parents-thumbnail.png
 (The older voiceover videos in the main folder use JINtelligence-students-thumbnail.png and JINtelligence-parents-thumbnail.png.)
-Both are 1280x720, 30 fps, H.264 + AAC. They have on-screen captions and soft background music (no voice).
+Both are 1280x720, 30 fps, H.264 + AAC. They have on-screen captions and soft background music (no voice). The last slide has a QR code and the website link.
 The demo account is called "Jordan"; the child in the parents video is "Sam" (sample data).
 
 
@@ -31,7 +31,10 @@ In this video:
 - A day planner to schedule your study time, which your parents can see
 - Points, XP and ranks to show your progress
 
-Ask your parents to check it out. Prices can change for special deals and offers, so check the sign-up page.
+Ask your parents to check it out.
+
+Try it: https://jintelligence.jn-studios.workers.dev
+Plans: $5 for 1 month, $25 for 6 months or $40 for 1 year, paid in cash. Prices can change for special deals and offers, so check the sign-up page.
 
 Results vary. JINtelligence can help you practice, but it does not guarantee better marks.
 
@@ -69,7 +72,10 @@ In this video:
 - Browse every topic they can learn
 - See their calendar and day plan, including tests and assignments coming up
 
-Your child needs their own student account first. Student plans are paid in cash, and prices can change for special deals and offers.
+Your child needs their own student account first.
+
+Try it: https://jintelligence.jn-studios.workers.dev
+Student plans: $5 for 1 month, $25 for 6 months or $40 for 1 year, paid in cash. Prices can change for special deals and offers, so check the sign-up page.
 
 Results vary. JINtelligence can help students practice, but it does not guarantee better marks.
 
