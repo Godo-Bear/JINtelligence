@@ -92,6 +92,55 @@ Deno.serve(async (req) => {
       },
     };
 
+    // ---- Groq (free tier). Used when Google is out of quota or down, or FIRST if the AI_PROVIDER secret is set to "groq".
+    // Text questions only (Groq can't look at photos here). Needs the GROQ_API_KEY secret; without it this does nothing.
+    const groqKey = Deno.env.get('GROQ_API_KEY');
+    const groqOk = !!groqKey && parts.length === 1;
+    const askGroq = async (): Promise<string | null> => {
+      if (!groqOk) return null;
+      const system = SYSTEM_PROMPT + (allowDiagram && !asJson ? DIAGRAM_INSTRUCTIONS : '');
+      const queueG = [Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+      const tried = new Set<string>();
+      let listed = false;
+      for (let i = 0; i < queueG.length && i < 6; i++) {
+        const m = queueG[i];
+        if (tried.has(m)) continue;
+        tried.add(m);
+        try {
+          const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${groqKey}` },
+            body: JSON.stringify({
+              model: m,
+              messages: [{ role: 'system', content: system }, { role: 'user', content: question }],
+              max_tokens: 8000,
+              ...(asJson ? { response_format: { type: 'json_object' } } : {}),
+            }),
+          });
+          const d = await r.json().catch(() => null);
+          const text = String(d?.choices?.[0]?.message?.content || '').trim();
+          if (r.ok && text) return text;
+          console.error(`Groq error (${m}, HTTP ${r.status}):`, JSON.stringify(d));
+          // A model that no longer exists: ask Groq which chat models this key can use, and try those.
+          if ((r.status === 404 || r.status === 400) && !listed) {
+            listed = true;
+            try {
+              const lr = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${groqKey}` } });
+              const ld = await lr.json();
+              (ld?.data || []).map((x: any) => String(x.id || ''))
+                .filter((id: string) => id && !/(whisper|guard|tts|embed|playai|orpheus|vision|compound)/i.test(id))
+                .sort().reverse().slice(0, 3).forEach((id: string) => queueG.push(id));
+            } catch (_) { /* carry on */ }
+          }
+        } catch (e) { console.error('Groq failed:', e); }
+      }
+      return null;
+    };
+    if ((Deno.env.get('AI_PROVIDER') || '').toLowerCase() === 'groq') {
+      const first = await askGroq();
+      if (first) return json({ answer: first });
+    }
+
     let data: any = null;
     let lastError: any = null;
     let lastStatus = 0;
@@ -123,6 +172,11 @@ Deno.serve(async (req) => {
       }
       if (retryable) { await new Promise((r) => setTimeout(r, 600 * (i + 1))); continue; }
       break;
+    }
+
+    if (lastError && (Deno.env.get('AI_PROVIDER') || '').toLowerCase() !== 'groq') {
+      const backup = await askGroq(); // Google failed: try Groq before giving up
+      if (backup) return json({ answer: backup });
     }
 
     if (lastError) {
