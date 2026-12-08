@@ -1238,7 +1238,8 @@ async function loadLeaderboard() {
   let { data, error } = await sb.from("public_profiles").select("username, points, show_points, deleted").order("points", { ascending: false }).limit(100);
   if (error) ({ data, error } = await sb.from("public_profiles").select("username, points, show_points").order("points", { ascending: false }).limit(100));
   if (error) throw error;
-  return (data || []).filter((r) => r.username && !r.deleted);
+  // Parent accounts are left out by the database (supabase/hide-parents-from-leaderboard.sql); this also drops them if the view ever shows the type.
+  return (data || []).filter((r) => r.username && !r.deleted && r.account_type !== "parent");
 }
 
 // ---------------- Home ----------------
