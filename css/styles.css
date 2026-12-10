@@ -1671,3 +1671,12 @@ html.admin-only main { max-width: 1100px; margin: 0 auto; width: 100%; padding-b
 .sk-home { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin-bottom: 14px; }
 .sk-home b { font-family: var(--font-display); font-size: 17px; display: block; }
 .sk-empty-pal { display: flex; justify-content: center; margin-bottom: 8px; }
+
+/* ---- Layout customising ---- */
+.pg-bar { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.pg-editing .pg-bar { justify-content: space-between; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; z-index: 5; }
+.pg-ctl { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 6px 10px; margin: 14px 0 6px; font-weight: 700; font-size: 14px; }
+.sb-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.sb-row:last-child { border-bottom: 0; }
+.sb-name { flex: 1; min-width: 0; font-weight: 600; }
+.sb-show { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-width: 70px; }

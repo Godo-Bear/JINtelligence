@@ -931,6 +931,7 @@ async function handleAuthenticatedUser(user, retried = false) {
   let gd = null;
   try { gd = await fetchGameData(user.id); cloudGame = true; } catch (e) { cloudGame = false; } // needs supabase/game-data.sql
   loadSidekick(gd);
+  loadUiPrefs(gd);
   await loadCustomQuestions();
   enterApp();
 }
@@ -980,13 +981,8 @@ function enterApp() {
   if (typeof startDeviceWatch === "function") startDeviceWatch();
   startTrialWatch();
   const parent = isParent();
-  const navItems = parent ? [{ route: "home", label: "Home", icon: "🏠" }, { route: "practice", label: "Topics", icon: "📚" }, { route: "progress", label: "Grades", icon: "📈" }, { route: "schedule", label: "Schedule", icon: "🗓️" }] : NAV;
-  const items = parent ? navItems : [...NAV, { route: "shop", label: "Sidekick shop", icon: "🐧" }, { route: "notes", label: "Notes & calendar", icon: "🗓️" }];
   $("#menu-notes").classList.toggle("hidden", parent);
-  $("#nav").innerHTML = items.map((n) =>
-    `<a class="nav-link" href="#/${n.route}" data-route="${n.route}"><span class="ico">${n.icon}</span><span>${n.label}</span></a>`).join("");
-  $("#tabbar").innerHTML = navItems.map((n) =>
-    `<a href="#/${n.route}" data-route="${n.route}"><span class="ico">${n.icon}</span><span>${n.label}</span></a>`).join("");
+  renderNavs();
   $("#menu-admin").classList.toggle("hidden", !me.isAdmin);
   $("#foot-admin").classList.toggle("hidden", !me.isAdmin);
   $("#menu-teacher").classList.toggle("hidden", !me.isTeacher);
@@ -1272,6 +1268,8 @@ function route() {
   view.closest("main").classList.remove("with-notes", "wide");
   render(view, arg, arg2);
   if (parentView && page === "practice") lockTopicsForParent(view);
+  if (page === "settings") wireSidebarSettings(view);
+  if (!(page === "practice" && arg)) applyPageLayout(view, page);
   window.scrollTo(0, 0);
 }
 
@@ -3902,6 +3900,8 @@ function pageSettings(view) {
 
   view.innerHTML = `
     <div class="page-head"><h1>⚙️ Settings</h1><p>Your account, how the site looks, and more.</p></div>
+
+    ${isParent() ? "" : sidebarSettingsHTML()}
 
     <div class="section-label">Account</div>
     <div class="card stack">
