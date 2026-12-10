@@ -31,8 +31,19 @@ const XP_LEVELS = [
   { name: "Scholar", min: 300, icon: "🎓" },
   { name: "Ace", min: 600, icon: "⭐" },
   { name: "Master", min: 1000, icon: "🏅" },
+  { name: "Expert", min: 1500, icon: "🧠" },
   { name: "Grandmaster", min: 2000, icon: "👑" },
+  { name: "Champion", min: 3000, icon: "🏆" },
   { name: "Legend", min: 4000, icon: "💎" },
+  { name: "Titan", min: 6000, icon: "🛡️" },
+  { name: "Virtuoso", min: 8500, icon: "🎖️" },
+  { name: "Prodigy", min: 12000, icon: "🚀" },
+  { name: "Sage", min: 17000, icon: "🔮" },
+  { name: "Mythic", min: 24000, icon: "🐉" },
+  { name: "Immortal", min: 35000, icon: "✨" },
+  { name: "Ascendant", min: 50000, icon: "☄️" },
+  { name: "Celestial", min: 75000, icon: "🌌" },
+  { name: "Eternal", min: 100000, icon: "♾️" },
 ];
 const ADMIN_RANK_ICON_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="width:1em; height:1em; vertical-align:-0.15em; overflow:visible;">
   <defs>
@@ -1376,7 +1387,7 @@ function rankCard() {
       <div style="flex:1;">
         <div class="row between"><strong>${esc(current.name)}</strong><span class="muted small">${me.xp} XP</span></div>
         <div class="bar" style="margin:8px 0 4px;"><span style="width:${pct}%"></span></div>
-        <div class="muted small">${next ? `${next.min - me.xp} XP to ${next.icon} ${next.name}` : "Top rank reached"}</div>
+        <div class="muted small">${next ? `${(next.min - me.xp).toLocaleString(uiLocale())} XP to ${next.icon} ${next.name}` : "Top rank reached"}</div>
       </div>
     </div>`;
 }
@@ -3709,7 +3720,7 @@ function pageProgress(view) {
         return `<div class="list-row ${isCurrent ? "me" : ""}" style="${reached ? "" : "opacity:.55;"}">
           <span style="font-size:20px;">${l.icon}</span>
           <span class="grow">${l.name}${isCurrent ? " (you)" : ""}</span>
-          <span class="muted small">${l.min} XP</span>
+          <span class="muted small">${l.min.toLocaleString(uiLocale())} XP</span>
         </div>`;
       }).join("")}
     </div>
