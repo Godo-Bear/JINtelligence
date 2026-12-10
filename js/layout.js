@@ -10,7 +10,9 @@
 let uiPrefs = { sidebar: { order: [], hidden: [] }, pages: {} };
 let uiSaveTimer = null;
 const uiLocalKey = () => `apex-ui-${authUser.id}`;
-const LAYOUT_PAGES = ["home", "practice", "progress", "settings"];
+const LAYOUT_PAGES = ["home", "practice", "progress", "settings", "test", "games", "tutor"];
+// The tutor page is an app, so only the panels above the chat can move (the chat and the message box stay put).
+const TUTOR_PANELS = [[".tutor-fb", "Level and feedback style"], [".tutor-files", "Files for the tutor"], [".tutor-pad", "Scratch pad"]];
 const SIDEBAR_ITEMS = () => [...NAV, { route: "shop", label: "Sidekick shop", icon: "🐧" }, { route: "notes", label: "Notes & calendar", icon: "🗓️" }];
 
 function uiClean(d) {
@@ -105,12 +107,13 @@ function wireSidebarSettings(view) {
 
 // ---------------- Rearranging a page ----------------
 // A page is a list of sections. A "section label" (and the card right after it) move together; anything else is its own section.
-function pageBlocks(view) {
+function pageBlocks(view, opts = {}) {
+  if (opts.pick) return opts.pick(view);
   const kids = [...view.children].filter((n) => !n.classList.contains("pg-bar") && !n.classList.contains("pg-ctl"));
   const head = kids.findIndex((n) => n.classList.contains("page-head"));
   const blocks = [], used = {};
   let cur = null;
-  const NAMES = { "grid cols-3": "Your stats", "home-cal": "Calendar", "home-review": "Today's review", "home-assignments-wrap": "Assignments", "card suggest": "Suggested next", "card sk-home": "Your sidekick", "progress-children": "Children", "grid topics": "Topics", "card stack": "Settings card", "test-results": "Test results", "weak-spots": "Weak spots" };
+  const NAMES = { "grid cols-3": "Your stats", "home-cal": "Calendar", "home-review": "Today's review", "home-assignments-wrap": "Assignments", "card suggest": "Suggested next", "card sk-home": "Your sidekick", "progress-children": "Children", "grid topics": "Topics", "card stack": "Settings card", "test-results": "Test results", "weak-spots": "Weak spots", "t-mode": "Test types", "mode-host": "Test setup", "card stack game-setup": "Game setup" };
   const titleOf = (n) => {
     const named = NAMES[n.id] || NAMES[[...n.classList].join(" ")];
     if (named) return named;
@@ -120,7 +123,7 @@ function pageBlocks(view) {
   };
   const add = (nodes, base, title) => { used[base] = (used[base] || 0) + 1; blocks.push({ nodes, key: used[base] > 1 ? `${base}#${used[base]}` : base, title }); };
   kids.slice(head + 1).forEach((n) => {
-    if (n.classList.contains("section-label")) {
+    if (n.classList.contains("section-label") || n.classList.contains("g-section")) {
       const text = n.textContent.trim().replace(/\s+/g, " ").replace(/\s*See all.*$/, "");
       cur = { nodes: [n], base: "L:" + text, title: text };
       add(cur.nodes, cur.base, cur.title); // the nodes array is shared, so the card after the label can join it
@@ -129,11 +132,18 @@ function pageBlocks(view) {
   });
   return blocks;
 }
-const blockShown = (b) => b.nodes.some((n) => n.textContent.trim() || n.querySelector("img, svg, canvas, input"));
+const blockShown = (b) => b.nodes.some((n) => !n.classList.contains("hidden") && n.textContent.trim() || n.querySelector("img, svg, canvas, input"));
 
 function applyPageLayout(view, page) {
   if (!LAYOUT_PAGES.includes(page) || isParent()) return;
-  const blocks = pageBlocks(view), saved = uiPrefs.pages[page] || [];
+  let root = view, anchor = null, opts = {};
+  if (page === "tutor") {
+    root = $(".tutor-main", view);
+    if (!root) return;
+    anchor = $("#chat", root);
+    opts.pick = () => TUTOR_PANELS.map(([sel, title]) => ({ nodes: [$(sel, root)], key: "T:" + sel, title })).filter((b) => b.nodes[0]);
+  }
+  const blocks = pageBlocks(view, opts), saved = uiPrefs.pages[page] || [];
   const rank = (b) => { const i = saved.indexOf(b.key); return i < 0 ? 1e6 + blocks.indexOf(b) : i; };
   const ordered = [...blocks].sort((a, b) => rank(a) - rank(b));
   const bar = document.createElement("div");
@@ -143,8 +153,8 @@ function applyPageLayout(view, page) {
   const place = () => {
     ordered.forEach((b) => {
       const ctl = ctls.get(b);
-      if (ctl) view.appendChild(ctl);
-      b.nodes.forEach((n) => view.appendChild(n));
+      if (ctl) root.insertBefore(ctl, anchor);
+      b.nodes.forEach((n) => root.insertBefore(n, anchor));
     });
     view.appendChild(bar);
   };
