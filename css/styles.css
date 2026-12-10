@@ -1580,3 +1580,94 @@ html.admin-only main { max-width: 1100px; margin: 0 auto; width: 100%; padding-b
 
 /* Pop-up boxes scroll on small screens so buttons at the bottom can always be reached. */
 .modal > .card { max-height: 92vh; overflow-y: auto; }
+
+/* ---- character animation ---- */
+.sk .eye-happy, .sk .eye-sad, .sk .sparkles, .sk .thought, .sk .sweat { display: none; }
+.sk.mood-happy .eye-open, .sk.mood-sad .eye-open { display: none; }
+.sk.mood-happy .eye-happy { display: inline; }
+.sk.mood-sad .eye-sad { display: inline; }
+.sk.mood-happy .sparkles { display: inline; }
+.sk.mood-think .thought { display: inline; }
+.sk.mood-sad .sweat { display: inline; }
+.sk .rig { transform-origin: 100px 205px; animation: float 3.2s ease-in-out infinite; }
+.sk.mood-happy .rig { animation: jump .75s ease-in-out infinite; }
+.sk.mood-think .rig { animation: tilt 2.2s ease-in-out infinite; }
+.sk.mood-sad .rig { animation: droop 2.8s ease-in-out infinite; }
+.sk .blink { transform-box: fill-box; transform-origin: center; animation: blink 4.8s infinite; }
+.sk .shadow { transform-origin: 100px 208px; animation: shadow 3.2s ease-in-out infinite; }
+.sk.mood-happy .shadow { animation: shadowJ .75s ease-in-out infinite; }
+.sk .wave { transform-origin: 140px 150px; animation: wave 2.4s ease-in-out infinite; }
+.sk .wingL { animation: flapL 1.8s ease-in-out infinite; } .sk .wingR { animation: flapR 1.8s ease-in-out infinite; }
+.sk.mood-happy .wingL, .sk.mood-happy .wingR { animation-duration: .5s; }
+.sk .tail { animation: wag 1.6s ease-in-out infinite; }
+.sk.mood-happy .tail { animation-duration: .4s; }
+.sk .slime { transform-origin: 100px 192px; animation: squish 2.6s ease-in-out infinite; }
+.sk.mood-happy .slime { animation-duration: .6s; }
+.sk .pulse { transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-in-out infinite; }
+.sk .flame { transform-box: fill-box; transform-origin: left center; animation: puff 5s ease-in-out infinite; opacity: 0; }
+.sk.mood-happy .flame { animation-duration: 1.4s; }
+.sk.has-hat .antenna, .sk.has-hat .spike { display: none; }
+.sk .sparkles path { transform-box: fill-box; transform-origin: center; animation: twinkle .9s ease-in-out infinite; }
+.sk .sparkles path:nth-child(2) { animation-delay: .3s; } .sk .sparkles path:nth-child(3) { animation-delay: .6s; }
+.sk .thought circle.d { animation: dot 1s infinite; } .sk .thought circle.d:nth-of-type(3) { animation-delay: .15s; } .sk .thought circle.d:nth-of-type(4) { animation-delay: .3s; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes jump { 0%, 100% { transform: translateY(0) scale(1.02, .96); } 35%, 65% { transform: translateY(-20px) scale(.97, 1.03); } 50% { transform: translateY(-22px) rotate(-3deg); } }
+@keyframes tilt { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes droop { 0%, 100% { transform: translateY(5px) scaleY(.96); } 50% { transform: translateY(8px) scaleY(.94); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+@keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: .22; } 50% { transform: scaleX(.86); opacity: .14; } }
+@keyframes shadowJ { 0%, 100% { transform: scaleX(1); opacity: .25; } 50% { transform: scaleX(.6); opacity: .1; } }
+@keyframes wave { 0%, 55%, 100% { transform: rotate(0); } 65% { transform: rotate(-32deg); } 75% { transform: rotate(4deg); } 85% { transform: rotate(-32deg); } }
+@keyframes flapL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
+@keyframes flapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(14deg); } }
+@keyframes wag { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+@keyframes squish { 0%, 100% { transform: scale(1.03, .95); } 50% { transform: scale(.97, 1.05); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.35); opacity: 1; } }
+@keyframes puff { 0%, 80%, 100% { opacity: 0; transform: scale(.4); } 88% { opacity: 1; transform: scale(1); } 96% { opacity: 0; transform: scale(1.3); } }
+@keyframes twinkle { 0%, 100% { transform: scale(.4) rotate(0); opacity: .4; } 50% { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+@keyframes dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sk *, .dots span, .toast { animation: none !important; } }
+
+/* ---- Sidekick shop ---- */
+.sk-bal { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sk-bal-n { display: block; font-family: var(--font-display); font-size: 24px; }
+.sk-studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 8px; }
+@media (max-width: 760px) { .sk-studio { grid-template-columns: minmax(0, 1fr); } }
+.sk-preview { position: relative; background: radial-gradient(circle at 50% 36%, #a82b47 0%, #4a0a1f 80%); border-radius: 18px; padding: 44px 12px 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.sk-preview svg.sk { width: min(74%, 320px); height: auto; overflow: visible; }
+.sk-pname { position: absolute; left: 14px; top: 12px; color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+.sk-pname small { display: block; font-family: var(--font-body); font-weight: 500; font-size: 12px; opacity: .8; }
+.sk-moods { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 10px 0 14px; }
+.sk-panel { display: flex; flex-direction: column; gap: 16px; }
+.sk-panel .row, .sk-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-lab { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+.sk-chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.sk-chip small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.sk-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sk-chip[aria-pressed="true"] small { color: inherit; opacity: .85; }
+.sk-chip.on-stage { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); color: #fff; }
+.sk-chip.on-stage[aria-pressed="true"] { background: #fff; color: #4a0a1f; }
+.sk-swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; font-size: 13px; padding: 0; display: grid; place-items: center; }
+.sk-swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
+.sk-buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+.sk-total { font-family: var(--font-display); font-size: 20px; color: var(--ink); }
+.sk-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+.sk-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 0; cursor: pointer; font: inherit; color: var(--ink); min-width: 0; }
+.sk-card.on { box-shadow: 0 0 0 3px var(--accent); }
+.sk-card.locked .sk-stage { filter: grayscale(.85) brightness(.75); }
+.sk-stage { background: radial-gradient(circle at 50% 38%, #a82b47 0%, #4a0a1f 78%); display: grid; place-items: center; padding: 10px 10px 0; aspect-ratio: 1 / .92; }
+.sk-stage svg.sk { width: 80%; height: auto; overflow: visible; }
+.sk-meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
+.sk-nm { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sk-nm b { font-family: var(--font-display); font-size: 17px; }
+.sk-pr { font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.sk-pr.own { color: var(--good); }
+/* the equipped sidekick, small, in the tutor, home page and practice results */
+.sk-badge { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #a82b47, #4a0a1f); overflow: hidden; flex: none; display: grid; place-items: end center; }
+.sk-badge svg.sk { width: 150%; height: auto; margin-bottom: -26%; }
+.sk-badge.big { width: 84px; height: 84px; }
+.sk-badge.xl { width: 120px; height: 120px; }
+.sk-home { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin-bottom: 14px; }
+.sk-home b { font-family: var(--font-display); font-size: 17px; display: block; }
+.sk-empty-pal { display: flex; justify-content: center; margin-bottom: 8px; }

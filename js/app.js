@@ -928,7 +928,9 @@ async function handleAuthenticatedUser(user, retried = false) {
   };
   await loadAiBoost();
   if (me.accountType === "student" && typeof ensureParentCode === "function") ensureParentCode(); // every student has a parent code ready
-  try { await fetchGameData(user.id); cloudGame = true; } catch (e) { cloudGame = false; } // needs supabase/game-data.sql
+  let gd = null;
+  try { gd = await fetchGameData(user.id); cloudGame = true; } catch (e) { cloudGame = false; } // needs supabase/game-data.sql
+  loadSidekick(gd);
   await loadCustomQuestions();
   enterApp();
 }
@@ -979,7 +981,7 @@ function enterApp() {
   startTrialWatch();
   const parent = isParent();
   const navItems = parent ? [{ route: "home", label: "Home", icon: "🏠" }, { route: "practice", label: "Topics", icon: "📚" }, { route: "progress", label: "Grades", icon: "📈" }, { route: "schedule", label: "Schedule", icon: "🗓️" }] : NAV;
-  const items = parent ? navItems : [...NAV, { route: "notes", label: "Notes & calendar", icon: "🗓️" }];
+  const items = parent ? navItems : [...NAV, { route: "shop", label: "Sidekick shop", icon: "🐧" }, { route: "notes", label: "Notes & calendar", icon: "🗓️" }];
   $("#menu-notes").classList.toggle("hidden", parent);
   $("#nav").innerHTML = items.map((n) =>
     `<a class="nav-link" href="#/${n.route}" data-route="${n.route}"><span class="ico">${n.icon}</span><span>${n.label}</span></a>`).join("");
@@ -1261,7 +1263,7 @@ function route() {
   const parentView = isParent();
   if (parentView && !PARENT_PAGES.includes(page)) { toast("Parent accounts can see topics and grades — that part is for students."); history.replaceState(null, "", "#/home"); page = "home"; }
   if (parentView && page === "practice") arg = undefined;
-  const pages = { home: pageHome, practice: pagePractice, test: pageTest, games: pageGames, tutor: pageTutor, progress: pageProgress, notes: pageNotes, admin: pageAdmin, teacher: pageTeacher, assignment: pageAssignment, settings: pageSettings };
+  const pages = { home: pageHome, practice: pagePractice, test: pageTest, games: pageGames, tutor: pageTutor, progress: pageProgress, notes: pageNotes, admin: pageAdmin, teacher: pageTeacher, assignment: pageAssignment, settings: pageSettings, shop: pageShop };
   if (parentView) { pages.home = pageParentHome; pages.progress = pageParentProgress; pages.schedule = pageParentSchedule; }
   const render = pages[page] || pageHome;
   const navRoute = pages[page] ? page : "home";
@@ -1339,6 +1341,8 @@ function pageHome(view) {
       <span>🏆 Leaderboard</span><a class="btn ghost sm" href="#/progress">See all →</a>
     </div>
     <div class="card" id="home-lb"><p class="muted" style="margin:0;">Loading…</p></div>
+
+    <a class="card sk-home" href="#/shop">${skBadge("idle", "big")}<div><b>${esc(skName())} is ready</b><span class="muted small">You have ${me.isAdmin ? "unlimited" : skBalance()} points to spend. Visit the sidekick shop →</span></div></a>
 
     <div class="section-label">Jump in</div>
     <div class="grid topics">
@@ -1546,6 +1550,7 @@ function pageTopic(view, t) {
     const wrong = results.map((r, i) => (r.correct ? -1 : i)).filter((i) => i >= 0);
     const actions = $(".row:last-child", form);
     actions.innerHTML = `
+      ${skBadge(right === set.length || right / set.length >= 0.7 ? "happy" : right === 0 ? "sad" : "idle")}
       <div class="banner ${kind}" style="flex:1;">${right}/${set.length} correct · +${earned} points${earned ? boostNote(false) : ""}</div>
       <button class="btn ghost" type="button" id="pdf-set">🖨️ Save as PDF</button>
       <button class="btn" type="button" id="next-set">Next set →</button>`;
@@ -3377,6 +3382,7 @@ function pageTutor(view) {
       <div class="card tutor-main">
         <div class="tutor-bar">
           <button class="btn ghost sm tutor-toggle" type="button" id="t-toggle" aria-expanded="false" aria-controls="t-side">☰ Chats</button>
+          ${skBadge("idle")}
           <strong class="tutor-title" id="t-title"></strong>
           <button class="btn ghost sm" type="button" id="t-pdf" title="Save this whole chat as a PDF">🖨️ PDF</button>
           <button class="btn ghost sm tutor-new" type="button" data-new-chat title="Start a new chat">＋ New</button>
@@ -3420,7 +3426,7 @@ function pageTutor(view) {
       const flagged = flaggedForAI().length;
       const examples = [...(flagged ? [`Help me with my ${flagged} flagged question${flagged === 1 ? "" : "s"}`] : []), "How do I simplify 12/18?", "Explain photosynthesis simply", "Draw a diagram of the water cycle", "Help me with VCE derivatives", "How do loops work in Python?"].slice(0, flagged ? 4 : 4);
       const welcome = aiMemory?.enabled && aiMemory.items.length ? "Welcome back! What would you like help with today?" : "What would you like help with?";
-      chatBox.innerHTML = `<div class="chat-empty">${welcome}
+      chatBox.innerHTML = `<div class="chat-empty"><div class="sk-empty-pal">${skBadge("idle", "xl")}</div>${welcome}
         <div class="chips">${examples.map((x) => `<button type="button" class="btn secondary sm">${esc(x)}</button>`).join("")}</div></div>`;
       $$(".chips button", chatBox).forEach((b) => b.addEventListener("click", () => { $("#ask", view).value = b.textContent; $("#chat-form", view).requestSubmit(); }));
       return;
@@ -3597,6 +3603,7 @@ function pageTutor(view) {
     chat.messages.push(pending);
     if (!chats.includes(chat)) chats.unshift(chat);
     busy = true; send.disabled = true;
+    skSetMood($("[data-sk-badge]", view), "think");
     input.value = "";
     clearImage();
     draw(); drawList();
@@ -3638,6 +3645,7 @@ function pageTutor(view) {
     chats.sort((a, b) => (a === chat ? -1 : b === chat ? 1 : 0));
     busy = false;
     if (document.body.contains(chatBox)) {
+      skReact($("[data-sk-badge]", view), pending.role === "err" ? "sad" : "happy");
       send.disabled = false;
       if (chat === current) { draw(); if (!tutorVoice) input.focus(); }
       drawList();
