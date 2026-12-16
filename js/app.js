@@ -123,7 +123,7 @@ function myMathsYears() {
 // from their own level and below, never the ones above it. Levels below Year 7 count as Year 7. To change which year a topic
 // starts at, edit this list. Admins, university and adult learners see everything.
 const LEVEL_ORDER = ["p2", "y34", "y56", "y7", "y8", "y9", "y10", "y10a", "y11", "y12"];
-const TOPIC_FROM_LEVEL = { "geo-population": "y8", "geo-hazards": "y8", "hist-australia": "y8", "hist-gold-federation": "y9", "hist-world-wars": "y9" };
+const TOPIC_FROM_LEVEL = { "geo-population": "y8", "geo-hazards": "y8", "hist-australia": "y8", "hist-gold-federation": "y9", "hist-world-wars": "y9", "sci-electricity": "y8", "sci-light-sound": "y8", "sci-atoms": "y9", "sci-acids": "y9", "eng-themes": "y8", "hist-industrial": "y9", "geo-sustain": "y9" };
 const levelRank = (k) => Math.max(LEVEL_ORDER.indexOf(k), 3);
 function myLevelRank() { // null = no limit; with several year levels, the highest counts
   if (typeof levelManaged !== "function" || !levelManaged()) return null;
@@ -602,7 +602,7 @@ function saveProgress() {
 
 // ---------------- Screens ----------------
 function showScreen(name) {
-  ["loading", "auth", "paywall", "app"].forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
+  ["loading", "landing", "auth", "paywall", "app"].forEach((s) => $(`#screen-${s}`).classList.toggle("hidden", s !== name));
 }
 
 // Large spots (login, paywall) get the full crest; everywhere else the compact shield.
@@ -1550,6 +1550,7 @@ function pageTopic(view, t) {
     actions.innerHTML = `
       ${skBadge(right === set.length || right / set.length >= 0.7 ? "happy" : right === 0 ? "sad" : "idle")}
       <div class="banner ${kind}" style="flex:1;">${right}/${set.length} correct · +${earned} points${earned ? boostNote(false) : ""}</div>
+      ${right / set.length >= 0.7 ? `<button class="btn ghost" type="button" data-share-card>📤 Share</button>` : ""}
       <button class="btn ghost" type="button" id="pdf-set">🖨️ Save as PDF</button>
       <button class="btn" type="button" id="next-set">Next set →</button>`;
     $("#pdf-set", form).addEventListener("click", () => printTestDialog(`${t.name} — ${DIFF_NAMES[difficulty]}`, set, wrong));
@@ -3705,7 +3706,7 @@ function wireWeakSpots(view) {
 function pageProgress(view) {
   const t = totals();
   view.innerHTML = `
-    <div class="page-head"><h1>Progress</h1><p>How you're going, and how you compare.</p></div>
+    <div class="page-head"><h1>Progress</h1><p>How you're going, and how you compare.</p><button class="btn secondary sm" type="button" data-share-card style="margin-top:10px;">📤 Share my progress</button></div>
     <div class="grid cols-3">
       ${statCard("Points", me.points)}
       ${statCard("Accuracy", t.accuracy + "%")}
@@ -4945,6 +4946,26 @@ function pageAdmin(view) {
   });
 }
 
+// ---------------- Landing page ----------------
+// Visitors who aren't logged in see the landing page first. "Log in" and "Create account" take them to the form.
+function landingWanted() {
+  try { if (sessionStorage.getItem("apex-skip-landing")) return false; } catch (e) { /* private mode */ }
+  return !/[#&?](login|signup)\b/.test(location.hash + location.search);
+}
+function showLanding() {
+  const n = (typeof QUIZ_TOPICS !== "undefined" ? QUIZ_TOPICS : []).reduce((t, x) => t + (x.questions ? x.questions.length : 0), 0);
+  if (n > 200) $("#ld-count").textContent = `${(Math.floor(n / 100) * 100).toLocaleString("en-AU")}+ questions across ${QUIZ_TOPICS.length} topics, and the tutor can make more.`;
+  fillPlanTexts();
+  showScreen("landing");
+  window.scrollTo(0, 0);
+}
+$$("[data-landing-go]").forEach((b) => b.addEventListener("click", () => {
+  try { sessionStorage.setItem("apex-skip-landing", "1"); } catch (e) { /* ignore */ }
+  const want = b.dataset.landingGo === "signup" ? 1 : 0;
+  showAuthPanel("main");
+  $$("[data-auth-mode]")[want].click();
+}));
+
 // ---------------- Start ----------------
 (function init() {
   sb.auth.onAuthStateChange((event) => {
@@ -4954,6 +4975,7 @@ function pageAdmin(view) {
 
   sb.auth.getSession().then(({ data: { session } }) => {
     if (session?.user) handleAuthenticatedUser(session.user);
+    else if (landingWanted()) showLanding();
     else showAuthPanel("main");
   });
 

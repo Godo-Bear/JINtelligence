@@ -11,19 +11,22 @@
 <title>JINtelligence</title>
 <meta name="author" content="Jayden Narayan">
 <meta name="copyright" content="© 2026 Jayden Narayan. All rights reserved.">
-<meta name="description" content="Year 7 Victorian Curriculum maths, English and science practice.">
+<meta name="description" content="JINtelligence: an AI tutor, practice questions, tests and games for Victorian students. Maths, English, Science, History and Geography from Year 7 to Year 10A and beyond.">
+<meta property="og:title" content="JINtelligence: study smarter with an AI tutor">
+<meta property="og:description" content="Practice, tests, games and an AI tutor that explains, draws diagrams and checks your working.">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=20261210d">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=20261216a">
 <!-- Home-screen icon: iPhone/iPad use apple-touch-icon, Android uses the manifest -->
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261210d">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261216a">
 <meta name="apple-mobile-web-app-title" content="JINtelligence">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#8A1C3C">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/styles.css?v=20261210d">
+<link rel="stylesheet" href="css/styles.css?v=20261216a">
 <script>
   // Apply the saved theme before first paint to avoid a flash.
   try { const t = localStorage.getItem("apex-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -33,15 +36,55 @@
 <body>
 
 <template id="logo-tpl">
-  <img class="logo-mark" src="assets/logo.svg?v=20261210d" alt="">
+  <img class="logo-mark" src="assets/logo.svg?v=20261216a" alt="">
 </template>
 <template id="crest-tpl">
-  <img class="logo-crest crest-light" src="assets/crest.svg?v=20261210d" alt="JINtelligence">
-  <img class="logo-crest crest-dark" src="assets/crest-dark.svg?v=20261210d" alt="JINtelligence">
+  <img class="logo-crest crest-light" src="assets/crest.svg?v=20261216a" alt="JINtelligence">
+  <img class="logo-crest crest-dark" src="assets/crest-dark.svg?v=20261216a" alt="JINtelligence">
 </template>
 
 <!-- Loading -->
 <div id="screen-loading" class="center-screen"><p class="muted">Loading…</p></div>
+
+<!-- Landing page (shown to visitors who are not logged in) -->
+<div id="screen-landing" class="landing hidden">
+  <header class="ld-nav">
+    <div class="logo" data-logo><span class="wordmark"><b>JIN</b>telligence</span></div>
+    <div class="row"><button type="button" class="btn ghost" data-landing-go="login">Log in</button><button type="button" class="btn" data-landing-go="signup">Create account</button></div>
+  </header>
+  <section class="ld-hero">
+    <h1>Study smarter with your own <span>AI tutor</span></h1>
+    <p>Practice, tests, games and a tutor that explains, draws diagrams and checks your working. Maths, English, Science, History and Geography for Victorian students, from Year 7 to Year 10A and beyond.</p>
+    <div class="row ld-cta"><button type="button" class="btn lg" data-landing-go="signup">Create an account</button><button type="button" class="btn ghost lg" data-landing-go="login">I already have one</button></div>
+    <p class="muted small" id="ld-count"></p>
+  </section>
+  <section class="ld-section">
+    <h2>Everything you need to study</h2>
+    <div class="ld-grid">
+      <div class="card"><div class="ld-ico">🤖</div><h3>AI tutor</h3><p>Ask anything, send a photo of your working, or use the scratch pad. It explains step by step and draws diagrams.</p></div>
+      <div class="card"><div class="ld-ico">📚</div><h3>Practice that explains</h3><p>Thousands of questions at three difficulty levels, each with a clear explanation when you get it wrong.</p></div>
+      <div class="card"><div class="ld-ico">📝</div><h3>Tests and games</h3><p>Build timed tests, share them with friends, or beat the clock in games that make revision fun.</p></div>
+      <div class="card"><div class="ld-ico">🐧</div><h3>Sidekicks and ranks</h3><p>Earn points and XP, climb 18 ranks, keep your streak alive and spend points on animated sidekicks.</p></div>
+      <div class="card"><div class="ld-ico">👨‍👩‍👧</div><h3>For parents</h3><p>Parent accounts are free and let you see your child's progress and topic grades.</p></div>
+      <div class="card"><div class="ld-ico">🏫</div><h3>For teachers</h3><p>Set up classes, hand out assignments and see how each student is going.</p></div>
+    </div>
+  </section>
+  <section class="ld-section ld-steps">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Create an account.</b> Choose whether you're a student, parent or teacher.</li>
+      <li><b>Pick your year level.</b> Questions and the tutor are pitched at the right level for you.</li>
+      <li><b>Practise and level up.</b> Earn points, ranks and sidekicks as you learn.</li>
+    </ol>
+  </section>
+  <section class="ld-section ld-price">
+    <h2>Simple pricing</h2>
+    <p class="ld-plans"><span data-plan-prices></span></p>
+    <p class="muted">Paid in person to the site owner. You can also ask for a free trial when you sign up, and parent accounts are free.</p>
+    <button type="button" class="btn lg" data-landing-go="signup">Get started</button>
+  </section>
+  <footer class="ld-foot">© 2026 Jayden Narayan · JINtelligence · All rights reserved · <a href="#" data-open="terms">Terms</a> · <a href="#" data-open="privacy">Privacy</a></footer>
+</div>
 
 <!-- Auth -->
 <div id="screen-auth" class="center-screen hidden">
@@ -277,44 +320,46 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/data.js?v=20261210d"></script>
-<script src="js/lessons.js?v=20261210d"></script>
-<script src="js/visuals.js?v=20261210d"></script>
-<script src="js/sci-visuals.js?v=20261210d"></script>
-<script src="js/science.js?v=20261210d"></script>
-<script src="js/history-geo.js?v=20261210d"></script>
-<script src="js/history-geo-more.js?v=20261210d"></script>
-<script src="js/bank.js?v=20261210d"></script>
-<script src="js/topics-more.js?v=20261210d"></script>
-<script src="js/challenge.js?v=20261210d"></script>
-<script src="js/coverage.js?v=20261210d"></script>
-<script src="js/problems.js?v=20261210d"></script>
-<script src="js/year8-10.js?v=20261210d"></script>
-<script src="js/year10a.js?v=20261210d"></script>
-<script src="js/year10a-more.js?v=20261210d"></script>
-<script src="js/uploads.js?v=20261210d"></script>
-<script src="js/study.js?v=20261210d"></script>
-<script src="js/saved-tests.js?v=20261210d"></script>
-<script src="js/review.js?v=20261210d"></script>
-<script src="js/results.js?v=20261210d"></script>
-<script src="js/devices.js?v=20261210d"></script>
-<script src="js/teacher.js?v=20261210d"></script>
-<script src="js/parent.js?v=20261210d"></script>
-<script src="js/language.js?v=20261210d"></script>
-<script src="js/diagram.js?v=20261210d"></script>
-<script src="js/scratchpad.js?v=20261210d"></script>
-<script src="js/voice.js?v=20261210d"></script>
-<script src="js/notes.js?v=20261210d"></script>
-<script src="js/public-tests.js?v=20261210d"></script>
-<script src="js/ai-memory.js?v=20261210d"></script>
-<script src="js/calendar.js?v=20261210d"></script>
-<script src="js/planner.js?v=20261210d"></script>
-<script src="js/game-art.js?v=20261210d"></script>
-<script src="js/games.js?v=20261210d"></script>
-<script src="js/gifts.js?v=20261210d"></script>
-<script src="js/sidekick-art.js?v=20261210d"></script>
-<script src="js/sidekicks.js?v=20261210d"></script>
-<script src="js/layout.js?v=20261210d"></script>
-<script src="js/app.js?v=20261210d"></script>
+<script src="js/data.js?v=20261216a"></script>
+<script src="js/lessons.js?v=20261216a"></script>
+<script src="js/visuals.js?v=20261216a"></script>
+<script src="js/sci-visuals.js?v=20261216a"></script>
+<script src="js/science.js?v=20261216a"></script>
+<script src="js/history-geo.js?v=20261216a"></script>
+<script src="js/history-geo-more.js?v=20261216a"></script>
+<script src="js/more-content.js?v=20261216a"></script>
+<script src="js/bank.js?v=20261216a"></script>
+<script src="js/topics-more.js?v=20261216a"></script>
+<script src="js/challenge.js?v=20261216a"></script>
+<script src="js/coverage.js?v=20261216a"></script>
+<script src="js/problems.js?v=20261216a"></script>
+<script src="js/year8-10.js?v=20261216a"></script>
+<script src="js/year10a.js?v=20261216a"></script>
+<script src="js/year10a-more.js?v=20261216a"></script>
+<script src="js/uploads.js?v=20261216a"></script>
+<script src="js/study.js?v=20261216a"></script>
+<script src="js/saved-tests.js?v=20261216a"></script>
+<script src="js/review.js?v=20261216a"></script>
+<script src="js/results.js?v=20261216a"></script>
+<script src="js/devices.js?v=20261216a"></script>
+<script src="js/teacher.js?v=20261216a"></script>
+<script src="js/parent.js?v=20261216a"></script>
+<script src="js/language.js?v=20261216a"></script>
+<script src="js/diagram.js?v=20261216a"></script>
+<script src="js/scratchpad.js?v=20261216a"></script>
+<script src="js/voice.js?v=20261216a"></script>
+<script src="js/notes.js?v=20261216a"></script>
+<script src="js/public-tests.js?v=20261216a"></script>
+<script src="js/ai-memory.js?v=20261216a"></script>
+<script src="js/calendar.js?v=20261216a"></script>
+<script src="js/planner.js?v=20261216a"></script>
+<script src="js/game-art.js?v=20261216a"></script>
+<script src="js/games.js?v=20261216a"></script>
+<script src="js/gifts.js?v=20261216a"></script>
+<script src="js/sidekick-art.js?v=20261216a"></script>
+<script src="js/sidekicks.js?v=20261216a"></script>
+<script src="js/layout.js?v=20261216a"></script>
+<script src="js/share-card.js?v=20261216a"></script>
+<script src="js/app.js?v=20261216a"></script>
 </body>
 </html>
