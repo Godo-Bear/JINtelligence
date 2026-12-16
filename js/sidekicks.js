@@ -170,6 +170,7 @@ function pageShop(view) {
       await saveSidekick();
       busy = false;
       toast(need.length ? `${SK.CH[st.id].name} is yours! 🎉` : `${SK.CH[st.id].name} equipped.`);
+      if (typeof renderCompanion === "function") renderCompanion();
       st.mood = "happy"; redraw();
       setTimeout(() => { if (root.isConnected) { st.mood = "idle"; drawPreview(); } }, 2600);
     }

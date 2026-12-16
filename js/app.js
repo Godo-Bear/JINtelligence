@@ -816,6 +816,7 @@ $("#reset-form").addEventListener("submit", async (e) => {
 });
 
 async function logout() {
+  $("#companion")?.remove();
   await sb.auth.signOut();
   authUser = null;
   me = null;
@@ -1272,6 +1273,7 @@ function route() {
   if (parentView && page === "practice") lockTopicsForParent(view);
   if (page === "settings") { wireSidebarSettings(view); wireInviteCard(view); }
   if (!(page === "practice" && arg)) applyPageLayout(view, page);
+  renderCompanion();
   window.scrollTo(0, 0);
 }
 
@@ -1546,6 +1548,7 @@ function pageTopic(view, t) {
     });
     const right = results.filter((r) => r.correct).length;
     const earned = recordResults(results);
+    compSay(right === set.length ? "Perfect score! 🎉" : right === 0 ? "Tough one! Read the explanations, then try again. You can do it." : right / set.length >= 0.7 ? "Nice work! 💪" : "Good effort. Check the explanations for the ones you missed.", right === 0 ? "sad" : "happy");
     const kind = right === set.length ? "good" : right === 0 ? "bad" : "info";
     const wrong = results.map((r, i) => (r.correct ? -1 : i)).filter((i) => i >= 0);
     const actions = $(".row:last-child", form);

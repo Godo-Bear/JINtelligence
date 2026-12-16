@@ -7,7 +7,7 @@
    and on this device as a back-up.
 ========================================================= */
 
-let uiPrefs = { sidebar: { order: [], hidden: [] }, pages: {} };
+let uiPrefs = { sidebar: { order: [], hidden: [] }, pages: {}, companion: true };
 let uiSaveTimer = null;
 const uiLocalKey = () => `apex-ui-${authUser.id}`;
 const LAYOUT_PAGES = ["home", "practice", "progress", "settings", "test", "games", "tutor"];
@@ -16,8 +16,9 @@ const TUTOR_PANELS = [[".tutor-fb", "Level and feedback style"], [".tutor-files"
 const SIDEBAR_ITEMS = () => [...NAV, { route: "shop", label: "Sidekick shop", icon: "🐧" }, { route: "notes", label: "Notes & calendar", icon: "🗓️" }];
 
 function uiClean(d) {
-  const out = { sidebar: { order: [], hidden: [] }, pages: {} };
+  const out = { sidebar: { order: [], hidden: [] }, pages: {}, companion: true };
   if (!d || typeof d !== "object") return out;
+  out.companion = d.companion !== false;
   const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string").slice(0, 60) : []);
   out.sidebar.order = strs(d.sidebar?.order);
   out.sidebar.hidden = strs(d.sidebar?.hidden).filter((r) => r !== "home");
@@ -60,6 +61,7 @@ function renderNavs() {
   }
   $("#nav").innerHTML = side.map(link("nav-link")).join("");
   $("#tabbar").innerHTML = tabs.map(link("")).join("");
+  $("#tabbar").style.gridTemplateColumns = `repeat(${Math.max(1, tabs.length)}, 1fr)`;
   const cur = location.hash.replace(/^#\/?/, "").split("/")[0] || "home";
   $$("[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === cur));
 }
@@ -68,6 +70,7 @@ function sidebarSettingsHTML() {
   return `<div class="section-label">Layout</div>
     <div class="card stack" id="set-layout">
       <div><b>Sidebar</b><div class="muted small">Choose which menu items you see and what order they are in. On a phone, the bottom bar follows the same order. You can also rearrange the sections of Home, Practice, Progress and Settings using the button at the bottom of each page.</div></div>
+      <label class="sb-show" style="gap:10px;"><input type="checkbox" id="comp-on" ${uiPrefs.companion === false ? "" : "checked"}> <span><b>Show my sidekick on screen.</b> Tap it for a tip. It stays hidden on the Tutor, Test and Games pages.</span></label>
       <div id="sb-list"></div>
       <div class="row"><button class="btn ghost sm" type="button" id="sb-reset">Reset sidebar</button><button class="btn ghost sm" type="button" id="pg-reset-all">Reset all page layouts</button></div>
     </div>`;
@@ -95,6 +98,7 @@ function wireSidebarSettings(view) {
     else if (b.id === "pg-reset-all") { uiPrefs.pages = {}; saveUiSoon(); toast("Page layouts reset"); }
   });
   box.addEventListener("change", (e) => {
+    if (e.target.id === "comp-on") { uiPrefs.companion = e.target.checked; try { sessionStorage.removeItem("apex-comp-off"); } catch (err) { /* ignore */ } saveUiSoon(); renderCompanion(); return; }
     const r = e.target.dataset.show;
     if (!r) return;
     const h = new Set(uiPrefs.sidebar.hidden);
