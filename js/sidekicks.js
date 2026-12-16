@@ -95,7 +95,7 @@ function pageShop(view) {
   let filt = "all", busy = false;
 
   view.innerHTML = `<div id="sk-root">
-    <div class="page-head"><h1>🐧 Sidekick shop</h1><p>Spend the points you earn on a sidekick that cheers you on. Yours shows up in the AI Tutor, when you finish a practice set and on your home page. <b>Spending points never changes your leaderboard score.</b></p><button class="btn secondary sm" type="button" data-share-card style="margin-top:10px;">📤 Share my progress</button></div>
+    <div class="page-head"><h1>🐧 Sidekick shop</h1><p>Spend the points you earn on a sidekick that cheers you on. Yours shows up in the AI Tutor, when you finish a practice set and on your home page. <b>Spending points never changes your leaderboard score.</b> Need more points? <a href="#/settings">Invite a friend</a> for 500.</p><button class="btn secondary sm" type="button" data-share-card style="margin-top:10px;">📤 Share my progress</button></div>
     <div class="sk-bal card" id="sk-bal"></div>
     <div class="sk-studio">
       <div class="sk-preview" id="sk-preview"></div>

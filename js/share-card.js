@@ -106,8 +106,8 @@ async function openShareCard() {
   dl.addEventListener("click", () => { const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); });
   sh.addEventListener("click", async () => {
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "My JINtelligence progress", text: "Come study with me on JINtelligence!" });
-      else if (navigator.share) await navigator.share({ title: "My JINtelligence progress", text: "Come study with me on JINtelligence!", url: location.origin });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "My JINtelligence progress", text: `Come study with me on JINtelligence! ${typeof myRefLink === "function" ? myRefLink() : location.origin}` });
+      else if (navigator.share) await navigator.share({ title: "My JINtelligence progress", text: "Come study with me on JINtelligence!", url: typeof myRefLink === "function" ? myRefLink() : location.origin });
       else { dl.click(); toast("Saved. Post the picture anywhere you like!"); }
     } catch (e) { /* the share sheet was closed */ }
   });

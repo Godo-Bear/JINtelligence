@@ -933,7 +933,9 @@ async function handleAuthenticatedUser(user, retried = false) {
   loadSidekick(gd);
   loadUiPrefs(gd);
   await loadCustomQuestions();
+  const refMsg = await referralSync();
   enterApp();
+  if (refMsg) setTimeout(() => toast(refMsg), 1500);
 }
 
 // Shows how long is left on a free trial; when it hits zero the account locks.
@@ -1268,7 +1270,7 @@ function route() {
   view.closest("main").classList.remove("with-notes", "wide");
   render(view, arg, arg2);
   if (parentView && page === "practice") lockTopicsForParent(view);
-  if (page === "settings") wireSidebarSettings(view);
+  if (page === "settings") { wireSidebarSettings(view); wireInviteCard(view); }
   if (!(page === "practice" && arg)) applyPageLayout(view, page);
   window.scrollTo(0, 0);
 }
@@ -3903,6 +3905,7 @@ function pageSettings(view) {
     <div class="page-head"><h1>⚙️ Settings</h1><p>Your account, how the site looks, and more.</p></div>
 
     ${isParent() ? "" : sidebarSettingsHTML()}
+    ${isParent() ? "" : inviteCardHTML()}
 
     <div class="section-label">Account</div>
     <div class="card stack">
